@@ -25,6 +25,26 @@ export interface FeltTheme {
 }
 
 export const themes = {
+  quartz: {
+    id: "quartz",
+    name: "Cuarzo & Oro",
+    feltClass: "felt-quartz",
+    felt: "#2d2621",
+    felt2: "#120f0d",
+    frame: "#261d14",
+    frame2: "#100c08",
+    accent: "#e8c46a",
+  },
+  rosequartz: {
+    id: "rosequartz",
+    name: "Cuarzo Rosa",
+    feltClass: "felt-rosequartz",
+    felt: "#40252f",
+    felt2: "#180d12",
+    frame: "#29161d",
+    frame2: "#12090d",
+    accent: "#f2c68a",
+  },
   emerald: {
     id: "emerald",
     name: "Emerald",
@@ -130,6 +150,8 @@ export const themes = {
 export type ThemeName = keyof typeof themes;
 
 export const THEME_IDS: readonly ThemeName[] = [
+  "quartz",
+  "rosequartz",
   "emerald",
   "teal",
   "soviet",
@@ -142,7 +164,7 @@ export const THEME_IDS: readonly ThemeName[] = [
   "graphite",
 ];
 
-export const DEFAULT_THEME: ThemeName = "emerald";
+export const DEFAULT_THEME: ThemeName = "quartz";
 
 export function getTheme(themeName: ThemeName = DEFAULT_THEME): FeltTheme {
   return themes[themeName] ?? themes[DEFAULT_THEME];

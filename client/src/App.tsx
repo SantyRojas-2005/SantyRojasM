@@ -58,6 +58,9 @@ function AppMain() {
     setSpectating,
     setError,
     setToast,
+    addChatMessage,
+    setChatHistory,
+    clearChat,
     recordWin,
     recordLoss,
     reset,
@@ -126,6 +129,7 @@ function AppMain() {
     null,
   );
   const sendRef = useRef<(data: Record<string, unknown>) => void>(() => {});
+  const quickSoloPendingRef = useRef(false);
 
   const { play } = useSoundManager();
   const { haptic } = useHaptics();
@@ -139,6 +143,9 @@ function AppMain() {
 
       switch (msg.type) {
         case "ROOM_JOINED":
+          if (useGameStore.getState().roomCode !== msg.payload.roomCode) {
+            clearChat();
+          }
           setPlayer(msg.payload.playerId, playerName ?? "Player");
           setRoomCode(msg.payload.roomCode);
           setGameState(msg.payload.state);
@@ -152,6 +159,13 @@ function AppMain() {
             navigate(`/game/${msg.payload.roomCode}`, { replace: true });
           } else {
             navigate(`/room/${msg.payload.roomCode}`, { replace: true });
+            if (quickSoloPendingRef.current) {
+              quickSoloPendingRef.current = false;
+              // Auto-add 2 bots and launch immediately for 1-click solo play!
+              setTimeout(() => sendRef.current({ type: "ADD_BOT" }), 120);
+              setTimeout(() => sendRef.current({ type: "ADD_BOT" }), 260);
+              setTimeout(() => sendRef.current({ type: "START_GAME" }), 460);
+            }
           }
           break;
 
@@ -166,6 +180,17 @@ function AppMain() {
           ) {
             navigate(`/game/${msg.payload.state.id}`, { replace: true });
           }
+          break;
+
+        case "CHAT_MESSAGE": {
+          const isFromMe =
+            msg.payload.message.playerId === useGameStore.getState().playerId;
+          addChatMessage(msg.payload.message, !isFromMe);
+          break;
+        }
+
+        case "CHAT_HISTORY":
+          setChatHistory(msg.payload.messages);
           break;
 
         case "GAME_STARTED":
@@ -292,6 +317,9 @@ function AppMain() {
       setSpectating,
       setError,
       setToast,
+      addChatMessage,
+      setChatHistory,
+      clearChat,
       recordWin,
       recordLoss,
       play,
@@ -436,6 +464,14 @@ function AppMain() {
     }
   }, [setError, startMusic, handleJoinRoom]);
 
+  const handleQuickSoloPlay = useCallback(
+    async (name: string) => {
+      quickSoloPendingRef.current = true;
+      await handleCreateRoom(name);
+    },
+    [handleCreateRoom],
+  );
+
   const handleBrowsePublicGames = useCallback(
     (name: string) => {
       // Carry the lobby's name over so the browser page starts prefilled.
@@ -511,6 +547,13 @@ function AppMain() {
   const handleReturnToLobby = useCallback(() => {
     send({ type: "RETURN_TO_LOBBY" });
   }, [send]);
+
+  const handleSendChat = useCallback(
+    (text: string) => {
+      send({ type: "SEND_CHAT", payload: { text } });
+    },
+    [send],
+  );
 
   const handleDevInjectCard = useCallback(
     (cardType: unknown, targetPlayerId: string, colors?: unknown[]) => {
@@ -621,6 +664,7 @@ function AppMain() {
           element={
             <LobbyScreen
               onCreateRoom={handleCreateRoom}
+              onQuickSoloPlay={handleQuickSoloPlay}
               onJoinRoom={(code, name) => handleJoinRoom(code, name)}
               musicControls={musicProps}
               onlineCount={onlineCount}
@@ -668,6 +712,7 @@ function AppMain() {
                   useGameStore.getState().setPlayer(playerId, name);
                 }}
                 onSetPublic={handleSetPublic}
+                onSendChat={handleSendChat}
                 onLeave={handleGoHome}
                 musicControls={musicProps}
               />
@@ -736,6 +781,7 @@ function AppMain() {
                 onReturnToLobby={handleReturnToLobby}
                 onGoHome={handleGoHome}
                 onResign={handleResign}
+                onSendChat={handleSendChat}
                 musicControls={musicProps}
                 onDevInjectCard={handleDevInjectCard}
                 onDevGiveCompleteSet={handleDevGiveCompleteSet}

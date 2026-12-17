@@ -4,10 +4,11 @@
 //   MiniPile    — compact deck/discard for tight spots (mobile you-strip)
 //   PropertySetsRow — responsive grid of PropertySetDisplay stacks, with bank as first cell
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { PropertySetDisplay } from "../PropertySetDisplay";
 import { CardBack, GameCard } from "../../cards/GameCard";
+import { BottomSheet } from "../../common/BottomSheet";
 import type { Card, PropertySet, PropertyColor } from "../../../types/game";
 import type { TouchDropSpec } from "../../../utils/drop-zone";
 import { useI18n } from "../../../i18n";
@@ -27,7 +28,8 @@ interface BankStackProps {
 }
 
 export function BankStack({ cards, compact = false, useSocialistTheme = false }: BankStackProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const [inspectOpen, setInspectOpen] = useState(false);
   const total = cards.reduce((a, b) => a + b.value, 0);
   // Sort descending so the largest denomination shows on top.
   const sorted = [...cards].sort((a, b) => b.value - a.value);
@@ -51,9 +53,19 @@ export function BankStack({ cards, compact = false, useSocialistTheme = false }:
           Math.min(naturalOverlap, (targetMaxStackH - cardH) / (n - 1)),
         );
   const accentBg = "linear-gradient(180deg, #e7c87a 0%, #c89a3a 100%)";
+  const bankLabel = useSocialistTheme ? t.socialist.bank : t.common.bank;
 
   return (
+    <>
     <div
+      onClick={() => n > 0 && setInspectOpen(true)}
+      title={
+        n > 0
+          ? locale === "es"
+            ? `Ver ${n} cartas en el banco ($${total}M)`
+            : `Inspect ${n} cards in bank ($${total}M)`
+          : undefined
+      }
       style={{
         display: "flex",
         flexDirection: "column",
@@ -64,6 +76,7 @@ export function BankStack({ cards, compact = false, useSocialistTheme = false }:
         background: "rgba(0,0,0,0.16)",
         boxShadow:
           "inset 0 0 0 1px rgba(212,168,96,0.28), inset 0 1px 0 rgba(255,225,170,0.12)",
+        cursor: n > 0 ? "pointer" : "default",
       }}
     >
       <div
@@ -155,6 +168,35 @@ export function BankStack({ cards, compact = false, useSocialistTheme = false }:
         </AnimatePresence>
       </div>
     </div>
+
+    <BottomSheet
+      isOpen={inspectOpen}
+      onClose={() => setInspectOpen(false)}
+      title={`${bankLabel} · $${total}M`}
+      height="h-auto"
+      maxWidth="max-w-lg"
+    >
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          gap: 10,
+          justifyContent: "center",
+          padding: "4px 0",
+        }}
+      >
+        {sorted.map((card) => (
+          <GameCard
+            key={card.id}
+            card={card}
+            width={96}
+            useSocialistTheme={useSocialistTheme}
+            disableHover
+          />
+        ))}
+      </div>
+    </BottomSheet>
+    </>
   );
 }
 

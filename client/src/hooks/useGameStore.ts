@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import {
+  type ChatMessage,
   type ClientGameState,
   type GameSettings,
   DEFAULT_SETTINGS as DEFAULT_GAME_SETTINGS,
@@ -41,6 +42,11 @@ interface GameStore {
   preferredIsPublic: boolean;
   /** First tap on a hand card selects it; a second tap plays it. */
   tapToConfirm: boolean;
+  /** Live in-room chat messages (ephemeral, cleared when leaving room). */
+  chatMessages: ChatMessage[];
+  unreadChatCount: number;
+  /** Tracks one-time migration to the new Quartz & Gold default theme. */
+  themeVersion?: number;
 
   setPlayer: (id: string, name: string) => void;
   setPlayerName: (name: string) => void;
@@ -49,6 +55,10 @@ interface GameStore {
   setSpectating: (spectating: boolean) => void;
   setError: (error: string | null) => void;
   setToast: (toast: string | null) => void;
+  addChatMessage: (message: ChatMessage, incrementUnread?: boolean) => void;
+  setChatHistory: (messages: ChatMessage[]) => void;
+  clearUnreadChat: () => void;
+  clearChat: () => void;
   recordWin: () => void;
   recordLoss: () => void;
   setTheme: (theme: ThemeName) => void;
@@ -75,11 +85,14 @@ export const useGameStore = create<GameStore>()(
         streak: 0,
         gamesPlayed: 0,
       },
-      theme: isCoopolyDomain ? ("soviet" as ThemeName) : ("emerald" as ThemeName),
+      theme: isCoopolyDomain ? ("soviet" as ThemeName) : ("quartz" as ThemeName),
       useSocialistTheme: isCoopolyDomain,
       preferredSettings: DEFAULT_GAME_SETTINGS,
       preferredIsPublic: false,
       tapToConfirm: false,
+      chatMessages: [],
+      unreadChatCount: 0,
+      themeVersion: 2,
 
       setPlayer: (id, name) => set({ playerId: id, playerName: name }),
       setPlayerName: (name) => set({ playerName: name }),
@@ -88,6 +101,20 @@ export const useGameStore = create<GameStore>()(
       setSpectating: (spectating) => set({ isSpectating: spectating }),
       setError: (error) => set({ error }),
       setToast: (toast) => set({ toast }),
+      addChatMessage: (message, incrementUnread = true) =>
+        set((state) => {
+          if (state.chatMessages.some((m) => m.id === message.id)) return state;
+          return {
+            chatMessages: [...state.chatMessages, message].slice(-80),
+            unreadChatCount: incrementUnread
+              ? state.unreadChatCount + 1
+              : state.unreadChatCount,
+          };
+        }),
+      setChatHistory: (messages) =>
+        set({ chatMessages: messages.slice(-80), unreadChatCount: 0 }),
+      clearUnreadChat: () => set({ unreadChatCount: 0 }),
+      clearChat: () => set({ chatMessages: [], unreadChatCount: 0 }),
       setTheme: (theme) => set({ theme }),
       setUseSocialistTheme: (enabled) =>
         set({
@@ -127,17 +154,32 @@ export const useGameStore = create<GameStore>()(
           isSpectating: false,
           error: null,
           toast: null,
+          chatMessages: [],
+          unreadChatCount: 0,
         }),
     }),
     {
       name: "coopoly-settings",
-      // Migrate removed themes (e.g. "burgundy") → default on rehydrate.
-      // Force socialist theme off on monopolydeal.online even if persisted.
+      // Migrate previous default ("emerald") once to the new Quartz & Gold default.
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<GameStore>;
-        const theme =
-          p.theme && p.theme in themes ? p.theme : current.theme;
-        const merged = { ...current, ...p, theme } as GameStore;
+        const shouldMigrateToQuartz =
+          (p.themeVersion ?? 0) < 2 &&
+          (!p.theme || p.theme === "emerald") &&
+          !isCoopolyDomain;
+        const theme = shouldMigrateToQuartz
+          ? ("quartz" as ThemeName)
+          : p.theme && p.theme in themes
+            ? p.theme
+            : current.theme;
+        const merged = {
+          ...current,
+          ...p,
+          theme,
+          themeVersion: 2,
+          chatMessages: [],
+          unreadChatCount: 0,
+        } as GameStore;
         if (isMonopolyDealDomain) {
           merged.useSocialistTheme = false;
         }
@@ -145,6 +187,7 @@ export const useGameStore = create<GameStore>()(
       },
       partialize: (state) => ({
         theme: state.theme,
+        themeVersion: state.themeVersion,
         useSocialistTheme: state.useSocialistTheme,
         playerId: state.playerId,
         playerName: state.playerName,

@@ -48,7 +48,7 @@ interface ShareModalProps {
   };
 }
 
-const SHARE_URL = typeof window !== "undefined" ? window.location.origin : "https://monopolydeal.online";
+const SHARE_URL = typeof window !== "undefined" ? window.location.origin : "";
 
 // ─── Emoji squares for the plain-text version ───────────────────
 // (These ship in the actual posted text. The visual on-screen tiles
@@ -467,7 +467,7 @@ export function ShareModal({
                   marginTop: 4,
                 }}
               >
-                {typeof window !== "undefined" ? window.location.hostname : "monopolydeal.online"}
+                {typeof window !== "undefined" ? window.location.hostname : "Monopoly Deal"}
               </div>
             </div>
 

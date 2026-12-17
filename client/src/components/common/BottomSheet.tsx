@@ -106,11 +106,14 @@ export function BottomSheet({
   );
 
   const baseShellStyle: React.CSSProperties = {
-    background: "linear-gradient(180deg, #1c1614 0%, #100a08 100%)",
-    color: "#f5ead0",
+    background:
+      "linear-gradient(165deg, rgba(34, 27, 23, 0.94) 0%, rgba(16, 12, 10, 0.97) 100%)",
+    backdropFilter: "blur(18px)",
+    color: "#f7eed8",
     fontFamily: "var(--font-ui)",
-    boxShadow: "var(--sh-panel)",
-    border: "1px solid rgba(255, 220, 180, 0.08)",
+    boxShadow:
+      "0 28px 70px -14px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 238, 190, 0.14)",
+    border: "1px solid rgba(232, 196, 106, 0.22)",
     overflow: "hidden",
     display: "flex",
     flexDirection: "column",

@@ -84,15 +84,15 @@ export function PrimaryButton({
         ...LABEL,
         fontSize: s.fontSize,
         fontWeight: 700,
-        borderRadius: 8,
+        borderRadius: 10,
         background: disabled
           ? "rgba(255,255,255,0.06)"
-          : `linear-gradient(180deg, ${accent} 0%, color-mix(in oklab, ${accent} 70%, #000) 100%)`,
-        color: disabled ? "rgba(255,255,255,0.3)" : "#1a1208",
-        border: "none",
+          : `linear-gradient(135deg, color-mix(in oklab, ${accent} 92%, #fff) 0%, ${accent} 48%, color-mix(in oklab, ${accent} 66%, #3b2404) 100%)`,
+        color: disabled ? "rgba(255,255,255,0.3)" : "#1c1408",
+        border: disabled ? "1px solid rgba(255,255,255,0.06)" : "1px solid rgba(255,240,190,0.45)",
         boxShadow: disabled
           ? "none"
-          : "inset 0 1px 0 rgba(255,255,255,0.4), inset 0 -1px 0 rgba(0,0,0,0.18), 0 1px 0 rgba(0,0,0,0.5), 0 4px 10px -2px rgba(0,0,0,0.5)",
+          : "inset 0 1px 0 rgba(255,255,255,0.55), inset 0 -1px 0 rgba(0,0,0,0.22), 0 6px 18px -4px color-mix(in oklab, var(--accent, #e8c46a) 35%, rgba(0,0,0,0.65))",
         cursor: disabled ? "not-allowed" : "pointer",
         width: fullWidth ? "100%" : undefined,
         transform,
@@ -135,12 +135,12 @@ export function SecondaryButton({
         ...LABEL,
         fontSize: s.fontSize,
         fontWeight: 600,
-        borderRadius: 8,
+        borderRadius: 10,
         background:
-          "linear-gradient(180deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.02) 100%)",
-        color: disabled ? "rgba(255,255,255,0.3)" : "rgba(245,234,208,0.9)",
-        border: "1px solid rgba(255,255,255,0.1)",
-        boxShadow: "inset 0 1px 0 rgba(255,255,255,0.08)",
+          "linear-gradient(160deg, rgba(255,244,218,0.09) 0%, rgba(255,244,218,0.03) 100%)",
+        color: disabled ? "rgba(255,255,255,0.3)" : "rgba(248,238,214,0.92)",
+        border: "1px solid rgba(232,196,106,0.2)",
+        boxShadow: "inset 0 1px 0 rgba(255,244,218,0.1)",
         cursor: disabled ? "not-allowed" : "pointer",
         width: fullWidth ? "100%" : undefined,
         transform,

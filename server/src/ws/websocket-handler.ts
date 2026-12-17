@@ -1,5 +1,5 @@
-import type { ServerWebSocket } from "bun";
 import {
+  type ChatMessage,
   type ClientMessage,
   type ServerMessage,
   GamePhase,
@@ -12,7 +12,7 @@ import { devTools } from "../dev-tools.ts";
 import { NoticeService } from "../notice.ts";
 import { track } from "../analytics.ts";
 
-interface WSData {
+export interface WSData {
   playerId: string | null;
   roomCode: string | null;
   /** Room this socket is spectating (never one it's playing in). */
@@ -21,7 +21,11 @@ interface WSData {
   watchingLobby: boolean;
 }
 
-type GameWebSocket = ServerWebSocket<WSData>;
+export interface GameWebSocket {
+  data: WSData;
+  send(data: string | Uint8Array): unknown;
+  close(code?: number, reason?: string): void;
+}
 
 const playerSockets = new Map<string, GameWebSocket>();
 
@@ -30,6 +34,13 @@ const allSockets = new Set<GameWebSocket>();
 
 // Spectator sockets per room code.
 const spectatorSockets = new Map<string, Set<GameWebSocket>>();
+
+// In-memory chat history per room (last 60 messages, cleaned when room closes).
+const roomChatHistory = new Map<string, ChatMessage[]>();
+const chatLastSentAt = new Map<string, number>();
+const MAX_CHAT_HISTORY = 60;
+const MAX_CHAT_LENGTH = 240;
+const CHAT_COOLDOWN_MS = 350;
 
 // Pending auto-end timers per room (cancelled if a human reconnects)
 const autoEndTimers = new Map<string, Timer>();
@@ -224,7 +235,9 @@ export function createWebSocketHandlers(
   roomManager.setOnRoomCleaned((roomCode, playerIds) => {
     for (const id of playerIds) {
       playerSockets.delete(id);
+      chatLastSentAt.delete(id);
     }
+    roomChatHistory.delete(roomCode);
     for (const sock of spectatorSockets.get(roomCode) ?? []) {
       sock.data.spectatingRoom = null;
       send(sock, {
@@ -368,6 +381,10 @@ export function createWebSocketHandlers(
           handleUpdatePlayerName(ws, msg.payload.playerName);
           break;
 
+        case "SEND_CHAT":
+          handleSendChat(ws, msg.payload.text);
+          break;
+
         case "DEV_INJECT_CARD":
           handleDevInjectCard(
             ws,
@@ -444,6 +461,14 @@ export function createWebSocketHandlers(
       },
     });
 
+    const history = roomChatHistory.get(roomCode);
+    if (history && history.length > 0) {
+      send(ws, {
+        type: "CHAT_HISTORY",
+        payload: { messages: history },
+      });
+    }
+
     // Somebody sitting back down after a dropped socket is not an arrival, and
     // announcing it would have the room applaud every flap.
     if (!reclaimed) {
@@ -480,6 +505,45 @@ export function createWebSocketHandlers(
 
     player.name = trimmed;
     sendStateToAll(roomCode);
+  }
+
+  function handleSendChat(ws: GameWebSocket, rawText: string): void {
+    const { roomCode, playerId } = ws.data;
+    if (!roomCode || !playerId) throw new Error("Not in a room");
+
+    const text = typeof rawText === "string" ? rawText.trim().slice(0, MAX_CHAT_LENGTH) : "";
+    if (!text) return;
+
+    const now = Date.now();
+    const lastSent = chatLastSentAt.get(playerId) ?? 0;
+    if (now - lastSent < CHAT_COOLDOWN_MS) return;
+    chatLastSentAt.set(playerId, now);
+
+    const game = roomManager.getRoom(roomCode);
+    if (!game) throw new Error("Game not found");
+
+    const player = game.players.find((p) => p.id === playerId);
+    if (!player) throw new Error("Player not found");
+
+    const message: ChatMessage = {
+      id: crypto.randomUUID(),
+      playerId: player.id,
+      playerName: player.name,
+      text,
+      timestamp: now,
+    };
+
+    const history = roomChatHistory.get(roomCode) ?? [];
+    history.push(message);
+    if (history.length > MAX_CHAT_HISTORY) {
+      history.splice(0, history.length - MAX_CHAT_HISTORY);
+    }
+    roomChatHistory.set(roomCode, history);
+
+    broadcastToRoom(roomCode, {
+      type: "CHAT_MESSAGE",
+      payload: { message },
+    });
   }
 
   function handleStartGame(ws: GameWebSocket): void {

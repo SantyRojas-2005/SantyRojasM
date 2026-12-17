@@ -1,33 +1,33 @@
-@import "tailwindcss";
-
-/* Outfit / DM Sans / Space Mono cover Latin only. The Noto Sans script
+/* Outfit / DM Sans / Space Mono / Montserrat cover Latin only. The Noto Sans script
    families back them for Devanagari (Hindi, Marathi), Bengali, Tamil,
    Telugu, Arabic and Urdu — without them those locales render as tofu
    boxes. Urdu gets Nastaliq (the script Urdu readers expect) rather than
    the Naskh used for Arabic. Google serves
    each family with a unicode-range, so a Latin-only player downloads the
    extra CSS but none of the extra woff2 files. */
-@import url("https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=DM+Sans:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700;800&family=Noto+Sans+Tamil:wght@400;500;600;700;800&family=Noto+Sans+Telugu:wght@400;500;600;700;800&family=Noto+Naskh+Arabic:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;500;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800;900&family=Outfit:wght@500;600;700;800&family=DM+Sans:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700;800&family=Noto+Sans+Tamil:wght@400;500;600;700;800&family=Noto+Sans+Telugu:wght@400;500;600;700;800&family=Noto+Naskh+Arabic:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;500;600;700&display=swap");
+
+@import "tailwindcss";
 
 /* Tailwind theme tokens (kept for property-color utility classes).
    Values MUST match PROPERTY_COLOR_HEX in client/src/types/game.ts —
    that file is the JS source of truth; these vars mirror it for
    utility classes / card-band rendering. */
 @theme {
-  --color-brown: #6a4a31;
-  --color-light-blue: #6fb7d4;
-  --color-pink: #d96aa1;
-  --color-orange: #e08840;
-  --color-red: #c83a3a;
-  --color-yellow: #e6b73c;
-  --color-green: #2f8f5e;
-  --color-dark-blue: #1c3a6e;
-  --color-railroad: #1a1a1a;
-  --color-utility: #6b7280; /* silver — was #4a3a78 (purple) */
+  --color-brown: #7a4928;
+  --color-light-blue: #6cc2e3;
+  --color-pink: #d84d95;
+  --color-orange: #eb8126;
+  --color-red: #d42e2e;
+  --color-yellow: #ecc026;
+  --color-green: #229154;
+  --color-dark-blue: #1b4696;
+  --color-railroad: #1d1d1f;
+  --color-utility: #708090; /* silver-slate */
 
   --color-table-green: #1a5c2e;
   --color-table-dark: #14472a;
-  --color-card-bg: #fbf6e9;
+  --color-card-bg: #fffdf8;
 }
 
 /* ============================================================
@@ -47,6 +47,7 @@
   --font-indic: "Noto Sans Devanagari", "Noto Sans Bengali", "Noto Sans Tamil",
     "Noto Sans Telugu", "Noto Naskh Arabic";
   --font-display: "Outfit", var(--font-indic), system-ui, sans-serif;
+  --font-card: "Montserrat", "Outfit", var(--font-indic), system-ui, sans-serif;
   --font-ui: "DM Sans", var(--font-indic), system-ui, sans-serif;
   --font-mono: "Space Mono", ui-monospace, "SF Mono", var(--font-indic), monospace;
 
@@ -96,20 +97,20 @@
   --card-back-1: #b22b2b;
   --card-back-2: #7a1818;
 
-  /* Property color bands — distinct hues, all readable on cream.
+  /* Property color bands — rich authentic Monopoly Deal hues, crisp on cream.
      KEEP IN SYNC with PROPERTY_COLOR_HEX in client/src/types/game.ts.
      If you change a value here, change it there too (and vice versa). */
-  --p-brown: #6a4a31;
-  --p-skyblue: #6fb7d4;
-  --p-pink: #d96aa1;
-  --p-orange: #e08840;
-  --p-red: #c83a3a;
-  --p-yellow: #e6b73c;
-  --p-green: #2f8f5e;
+  --p-brown: #7a4928;
+  --p-skyblue: #6cc2e3;
+  --p-pink: #d84d95;
+  --p-orange: #eb8126;
+  --p-red: #d42e2e;
+  --p-yellow: #ecc026;
+  --p-green: #229154;
   --p-blue: #2d5fa8;
-  --p-darkblue: #1c3a6e;
-  --p-railroad: #1a1a1a;
-  --p-utility: #6b7280; /* silver — was #4a3a78 (purple) */
+  --p-darkblue: #1b4696;
+  --p-railroad: #1d1d1f;
+  --p-utility: #708090; /* silver-slate */
 
   /* Money denominations */
   --m-1: #b8b8b8;
@@ -135,8 +136,77 @@
 }
 
 /* ============================================================
-   Felt themes — set on the GameTable root
+   Felt / Quartz Luxury themes — set on the root surface
    ============================================================ */
+
+.felt-quartz {
+  --felt: #2d2621;
+  --felt-2: #120f0d;
+  --frame: #261d14;
+  --frame-2: #100c08;
+  --accent: #e8c46a;
+  --card-back-1: #251f1b;
+  --card-back-2: #0d0a08;
+}
+.felt-rosequartz {
+  --felt: #40252f;
+  --felt-2: #180d12;
+  --frame: #29161d;
+  --frame-2: #12090d;
+  --accent: #f2c68a;
+  --card-back-1: #3b1c28;
+  --card-back-2: #160a10;
+}
+
+/* Signature Quartz & Gold crystalline mineral veining + champagne light */
+.felt-quartz.felt-surface,
+.felt-rosequartz.felt-surface {
+  background:
+    radial-gradient(85% 60% at 50% 18%, rgba(232, 196, 106, 0.14) 0%, transparent 62%),
+    radial-gradient(60% 50% at 85% 85%, rgba(212, 165, 92, 0.08) 0%, transparent 65%),
+    radial-gradient(120% 90% at 50% 30%, var(--felt) 0%, var(--felt-2) 78%, #0a0807 100%);
+}
+.felt-quartz.felt-surface::before,
+.felt-rosequartz.felt-surface::before {
+  background-image:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='640' height='640' viewBox='0 0 640 640'><g fill='none' stroke='%23e8c46a' stroke-linecap='round'><path d='M-20 120 Q 140 80, 260 210 T 660 290' stroke-width='1.1' opacity='0.22'/><path d='M110 -20 Q 210 150, 170 310 T 340 660' stroke-width='0.8' opacity='0.16'/><path d='M420 -10 Q 370 190, 510 340 T 650 580' stroke-width='0.9' opacity='0.18'/><path d='M-10 470 Q 190 420, 320 530 T 660 490' stroke-width='0.75' opacity='0.15'/><polygon points='120,60 240,140 160,250 40,170' fill='%23fff4d4' fill-opacity='0.025' stroke-width='0.4' opacity='0.14'/><polygon points='460,360 610,430 520,580 390,490' fill='%23e8c46a' fill-opacity='0.03' stroke-width='0.4' opacity='0.16'/></g></svg>"),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' seed='4'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.35 0'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='0.4'/></svg>");
+  background-size: 640px 640px, 160px 160px;
+  mix-blend-mode: screen;
+  opacity: 0.72;
+}
+
+/* Quartz & Gold frosted crystal platter and table panels */
+.felt-quartz [data-platter],
+.felt-rosequartz [data-platter] {
+  background:
+    linear-gradient(
+      165deg,
+      rgba(232, 196, 106, 0.14) 0%,
+      rgba(34, 27, 22, 0.74) 38%,
+      rgba(16, 13, 11, 0.86) 100%
+    ) !important;
+  backdrop-filter: blur(14px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 236, 179, 0.28),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.4),
+    inset 0 0 0 1px rgba(232, 196, 106, 0.24),
+    0 16px 40px -12px rgba(0, 0, 0, 0.75) !important;
+}
+.felt-quartz [data-table-panel],
+.felt-rosequartz [data-table-panel] {
+  background:
+    linear-gradient(
+      170deg,
+      rgba(36, 29, 25, 0.62) 0%,
+      rgba(16, 13, 11, 0.74) 100%
+    ) !important;
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(232, 196, 106, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 236, 179, 0.12),
+    0 10px 28px -10px rgba(0, 0, 0, 0.55) !important;
+}
 
 .felt-emerald {
   --felt: #1c4634;

@@ -1,6 +1,7 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Settings, Github, ScanLine, Globe } from "lucide-react";
+import { Settings, ScanLine, Globe, Bot, Layers } from "lucide-react";
 import { MusicControls } from "../common/MusicControls";
 import { GameRulesModal } from "../common/GameRulesModal";
 import { CreditsModal } from "../common/CreditsModal";
@@ -8,6 +9,8 @@ import { RulesButton } from "../common/RulesButton";
 import { IconButton } from "../common/IconButton";
 import { SettingsPanel } from "../game/SettingsPanel";
 import { QrScannerModal } from "./QrScannerModal";
+import { GameCard } from "../cards/GameCard";
+import { CardType, PropertyColor, type Card } from "../../types/game";
 import { useSoundSettings } from "../../hooks/useSoundManager";
 import { useModalParam } from "../../hooks/useModalParam";
 
@@ -16,8 +19,21 @@ import { useI18n } from "../../i18n";
 import { getTheme } from "../../theme/colors";
 import { PrimaryButton, SecondaryButton } from "../ui/Button";
 
+const HERO_CARDS: Card[] = [
+  { id: "hero-deal-breaker", type: CardType.DealBreaker, value: 5 },
+  {
+    id: "hero-boardwalk",
+    type: CardType.Property,
+    value: 4,
+    name: "Boardwalk",
+    colors: [PropertyColor.DarkBlue],
+  },
+  { id: "hero-money-10", type: CardType.Money, value: 10 },
+];
+
 interface LobbyScreenProps {
   onCreateRoom: (name: string) => void;
+  onQuickSoloPlay?: (name: string) => void;
   onJoinRoom: (code: string, name: string) => void;
   musicControls?: {
     isPlaying: boolean;
@@ -31,13 +47,15 @@ interface LobbyScreenProps {
 
 export function LobbyScreen({
   onCreateRoom,
+  onQuickSoloPlay,
   onJoinRoom,
   musicControls,
   onlineCount,
   publicRoomCount = 0,
   onBrowsePublicGames,
 }: LobbyScreenProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const isEs = locale === "es";
   const { playerName: savedPlayerName, theme, useSocialistTheme } =
     useGameStore();
   const [roomCode, setRoomCode] = useState("");
@@ -61,14 +79,8 @@ export function LobbyScreen({
     <div
       className={`min-h-dynamic-screen ${themeData.feltClass} felt-surface flex items-center justify-center p-4`}
     >
-      {/* Top-right chrome: source-code link + settings gear + music. */}
+      {/* Top-right chrome: settings gear + music. */}
       <div className="fixed top-4-below-notice right-4 z-50 flex items-center gap-2">
-        <IconButton
-          href="https://github.com/alexwohlbruck/coopoly-deal"
-          title={t.common.sourceCode}
-        >
-          <Github className="w-4 h-4" />
-        </IconButton>
         <IconButton onClick={() => open("settings")} title={t.settings.title}>
           <Settings className="w-4 h-4" />
         </IconButton>
@@ -81,9 +93,32 @@ export function LobbyScreen({
         )}
       </div>
 
-      {/* Top-left rules pill — shared component matches waiting room. */}
-      <div className="fixed top-4-below-notice left-4 z-50">
+      {/* Top-left rules + card gallery pills */}
+      <div className="fixed top-4-below-notice left-4 z-50 flex items-center gap-2">
         <RulesButton onClick={() => open("rules")} />
+        <Link
+          to="/test/cards"
+          title={isEs ? "Ver todas las cartas SVG" : "Browse all SVG cards"}
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 6,
+            padding: "6px 12px",
+            borderRadius: 999,
+            background: "rgba(0,0,0,0.38)",
+            border: "1px solid rgba(245,234,208,0.12)",
+            color: "rgba(245,234,208,0.88)",
+            fontFamily: "var(--font-display)",
+            fontSize: 12,
+            fontWeight: 700,
+            textDecoration: "none",
+            backdropFilter: "blur(6px)",
+            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.06)",
+          }}
+        >
+          <Layers className="w-3.5 h-3.5 text-amber-300" />
+          <span>{isEs ? "Cartas" : "Cards"}</span>
+        </Link>
       </div>
 
       <GameRulesModal isOpen={modal === "rules"} onClose={close} />
@@ -115,16 +150,85 @@ export function LobbyScreen({
         transition={{ duration: 0.32, ease: [0.22, 0.9, 0.32, 1] }}
         className="w-full max-w-md"
       >
-        <div className="text-center mb-8">
+        <div className="text-center mb-6">
+          {/* Signature fanned SVG card showcase */}
+          <div
+            style={{
+              position: "relative",
+              height: 118,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              marginBottom: 14,
+            }}
+          >
+            <div
+              style={{
+                position: "absolute",
+                width: 200,
+                height: 90,
+                borderRadius: "50%",
+                background:
+                  "radial-gradient(circle, color-mix(in oklab, var(--accent, #f0c14a) 32%, transparent) 0%, transparent 72%)",
+                filter: "blur(14px)",
+                pointerEvents: "none",
+              }}
+            />
+            {HERO_CARDS.map((card, idx) => {
+              const offset = idx - 1; // -1, 0, 1
+              return (
+                <motion.div
+                  key={card.id}
+                  initial={{ opacity: 0, y: 18, rotate: 0, scale: 0.9 }}
+                  animate={{
+                    opacity: 1,
+                    y: idx === 1 ? -6 : 4,
+                    x: offset * 52,
+                    rotate: offset * 13,
+                    scale: idx === 1 ? 1.04 : 0.96,
+                  }}
+                  whileHover={{
+                    y: -16,
+                    scale: 1.1,
+                    rotate: offset * 6,
+                    zIndex: 20,
+                    transition: { duration: 0.18 },
+                  }}
+                  transition={{
+                    delay: 0.06 * idx,
+                    type: "spring",
+                    stiffness: 260,
+                    damping: 22,
+                  }}
+                  style={{
+                    position: "absolute",
+                    zIndex: idx === 1 ? 10 : idx + 1,
+                  }}
+                >
+                  <GameCard
+                    card={card}
+                    width={78}
+                    disableHover
+                    useSocialistTheme={useSocialistTheme}
+                  />
+                </motion.div>
+              );
+            })}
+          </div>
+
           <h1
             style={{
               fontFamily: "var(--font-display)",
-              fontSize: 44,
+              fontSize: 46,
               fontWeight: 800,
-              color: "#f5ead0",
-              letterSpacing: "-0.02em",
-              lineHeight: 1.05,
+              background:
+                "linear-gradient(135deg, #fff9ea 0%, #f3d685 48%, #d4a442 100%)",
+              WebkitBackgroundClip: "text",
+              WebkitTextFillColor: "transparent",
+              letterSpacing: "-0.03em",
+              lineHeight: 1.04,
               margin: 0,
+              filter: "drop-shadow(0 4px 16px rgba(0,0,0,0.45))",
             }}
           >
             {useSocialistTheme ? "Co-Opoly Deal" : t.lobby.title}
@@ -171,12 +275,13 @@ export function LobbyScreen({
         <div
           style={{
             background:
-              "linear-gradient(180deg, rgba(28,22,20,0.85) 0%, rgba(16,10,8,0.92) 100%)",
-            border: "1px solid rgba(245,234,208,0.1)",
-            borderRadius: 18,
+              "linear-gradient(165deg, rgba(36,29,24,0.82) 0%, rgba(18,14,12,0.92) 100%)",
+            border: "1px solid rgba(232,196,106,0.24)",
+            borderRadius: 20,
             padding: 24,
-            boxShadow: "var(--sh-panel)",
-            backdropFilter: "blur(8px)",
+            boxShadow:
+              "0 28px 70px -16px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,240,196,0.16)",
+            backdropFilter: "blur(16px)",
             display: "flex",
             flexDirection: "column",
             gap: 12,
@@ -217,15 +322,43 @@ export function LobbyScreen({
             />
           </div>
 
-          {/* Create — primary CTA */}
-          <PrimaryButton
-            onClick={() => onCreateRoom(name.trim())}
-            disabled={!hasName}
-            fullWidth
-            size="lg"
-          >
-            {t.lobby.createRoom}
-          </PrimaryButton>
+          {/* Create + Solo vs Bots primary CTAs */}
+          <div style={{ display: "flex", gap: 8 }}>
+            <PrimaryButton
+              onClick={() => onCreateRoom(name.trim())}
+              disabled={!hasName}
+              fullWidth
+              size="lg"
+              style={{ flex: 1 }}
+            >
+              {t.lobby.createRoom}
+            </PrimaryButton>
+            {onQuickSoloPlay && (
+              <SecondaryButton
+                onClick={() => onQuickSoloPlay(name.trim())}
+                disabled={!hasName}
+                size="lg"
+                title={
+                  isEs
+                    ? "Crea una sala y empieza rápido contra 2 bots"
+                    : "Create a room and jump right in against 2 bots"
+                }
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 6,
+                  whiteSpace: "nowrap",
+                  borderColor:
+                    "color-mix(in oklab, var(--accent, #f0c14a) 35%, transparent)",
+                  color: "var(--accent, #f0c14a)",
+                }}
+              >
+                <Bot className="w-4 h-4" />
+                <span>{isEs ? "vs Bots" : "vs Bots"}</span>
+              </SecondaryButton>
+            )}
+          </div>
 
           {/* Divider */}
           <div
@@ -371,53 +504,10 @@ export function LobbyScreen({
           )}
         </div>
 
-        {/* Tip jar — small, deferential. Sits beneath the create/join
-            card so it doesn't compete for attention with the CTAs. */}
-        <a
-          href="https://buymeacoffee.com/alexwohlbruck"
-          target="_blank"
-          rel="noopener noreferrer"
-          style={{
-            marginTop: 16,
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 6,
-            width: "100%",
-            padding: "8px 12px",
-            borderRadius: 10,
-            fontFamily: "var(--font-mono)",
-            fontSize: 11,
-            letterSpacing: "0.06em",
-            textTransform: "uppercase",
-            color: "rgba(245,234,208,0.55)",
-            background: "rgba(255,255,255,0.03)",
-            border: "1px solid rgba(245,234,208,0.06)",
-            textDecoration: "none",
-            transition:
-              "color var(--d-quick) var(--ease-out-soft), background var(--d-quick) var(--ease-out-soft), border-color var(--d-quick) var(--ease-out-soft)",
-          }}
-          onMouseEnter={(e) => {
-            const el = e.currentTarget;
-            el.style.color = "var(--accent, #f0c14a)";
-            el.style.background = "rgba(240,193,74,0.08)";
-            el.style.borderColor = "rgba(240,193,74,0.2)";
-          }}
-          onMouseLeave={(e) => {
-            const el = e.currentTarget;
-            el.style.color = "rgba(245,234,208,0.55)";
-            el.style.background = "rgba(255,255,255,0.03)";
-            el.style.borderColor = "rgba(245,234,208,0.06)";
-          }}
-        >
-          <span aria-hidden="true">☕</span>
-          <span>{t.lobby.buyMeACoffee}</span>
-        </a>
-
-        {/* Author credit. Tiny, centered under everything. */}
+        {/* Minimal footer with Credits modal trigger & version */}
         <div
           style={{
-            marginTop: 14,
+            marginTop: 16,
             textAlign: "center",
             fontFamily: "var(--font-mono)",
             fontSize: 10,
@@ -425,31 +515,6 @@ export function LobbyScreen({
             color: "rgba(245,234,208,0.4)",
           }}
         >
-          {t.lobby.madeWithLoveBy.split("♥")[0]}
-          <span aria-hidden="true" style={{ color: "#e26a6a" }}>
-            ♥
-          </span>
-          {t.lobby.madeWithLoveBy.split("♥")[1]}{" "}
-          <a
-            href="https://alex.wohlbruck.com"
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{
-              color: "rgba(245,234,208,0.7)",
-              textDecoration: "none",
-              borderBottom: "1px dotted rgba(245,234,208,0.3)",
-              transition: "color var(--d-quick) var(--ease-out-soft)",
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.color = "var(--accent, #f0c14a)";
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.color = "rgba(245,234,208,0.7)";
-            }}
-          >
-            Alex Wohlbruck
-          </a>
-          {" · "}
           <button
             onClick={() => open("credits")}
             style={{

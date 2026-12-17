@@ -1,11 +1,12 @@
 import { useState } from "react";
+import { Wand2, RotateCcw } from "lucide-react";
 import type {
   PendingAction,
   ClientPlayer,
   Card,
   GameSettings,
 } from "../../types/game";
-import { CardType } from "../../types/game";
+import { CardType, isSetComplete } from "../../types/game";
 import { GameCard } from "../cards/GameCard";
 import { BottomSheet } from "../common/BottomSheet";
 import { getQuirkySaying } from "../../utils/quirkySayings";
@@ -13,6 +14,78 @@ import { PrimaryButton, DangerButton } from "../ui/Button";
 import { useGameStore } from "../../hooks/useGameStore";
 import { useI18n } from "../../i18n";
 import { fmt } from "../../i18n/format";
+
+/**
+ * Finds the smartest combination of cards to pay `amountDue`:
+ * 1. Prefers Bank cards first (never breaks property sets if Bank covers it)
+ * 2. Minimizes overpayment (exact change if possible!)
+ * 3. If properties are needed, uses incomplete sets before complete sets.
+ */
+function pickOptimalPayment(me: ClientPlayer, amountDue: number): string[] {
+  const bankPool = me.bank
+    .filter((c) => c.value > 0)
+    .map((c) => ({ id: c.id, value: c.value, tier: 0 }));
+
+  const incompletePropPool: { id: string; value: number; tier: number }[] = [];
+  const completePropPool: { id: string; value: number; tier: number }[] = [];
+
+  for (const set of me.properties) {
+    const complete = isSetComplete(set);
+    const target = complete ? completePropPool : incompletePropPool;
+    const tier = complete ? 2 : 1;
+    for (const c of set.cards) {
+      if (c.value > 0) target.push({ id: c.id, value: c.value, tier });
+    }
+    if (set.house && set.house.value > 0) {
+      target.push({ id: set.house.id, value: set.house.value, tier });
+    }
+    if (set.hotel && set.hotel.value > 0) {
+      target.push({ id: set.hotel.id, value: set.hotel.value, tier });
+    }
+  }
+
+  const allPool = [...bankPool, ...incompletePropPool, ...completePropPool];
+  const totalAvailable = allPool.reduce((s, c) => s + c.value, 0);
+  if (totalAvailable <= amountDue) {
+    return allPool.map((c) => c.id);
+  }
+
+  // Try exact/minimal overpayment within progressively broader tiers
+  const tiers = [
+    bankPool,
+    [...bankPool, ...incompletePropPool],
+    allPool,
+  ];
+
+  for (const pool of tiers) {
+    const poolSum = pool.reduce((s, c) => s + c.value, 0);
+    if (poolSum < amountDue) continue;
+
+    // DP over sums up to amountDue + maxCardValue (fast: pool <= ~25 cards)
+    const maxVal = Math.max(...pool.map((c) => c.value), 0);
+    const limit = amountDue + maxVal;
+    const dp: (string[] | null)[] = Array(limit + 1).fill(null);
+    dp[0] = [];
+
+    for (const item of pool) {
+      for (let s = limit; s >= item.value; s--) {
+        const prev = dp[s - item.value];
+        if (prev !== null) {
+          const candidate = [...prev, item.id];
+          if (dp[s] === null || candidate.length < dp[s]!.length) {
+            dp[s] = candidate;
+          }
+        }
+      }
+    }
+
+    for (let s = amountDue; s <= limit; s++) {
+      if (dp[s] !== null) return dp[s]!;
+    }
+  }
+
+  return allPool.map((c) => c.id);
+}
 
 interface ActionPromptProps {
   action: PendingAction;
@@ -447,11 +520,131 @@ export function ActionPrompt({
 
       {needsPayment && me && (
         <>
-          <p className="text-gray-400 text-xs mb-2">
-            {soc
-              ? `${t.socialist.selectResources} ($${selectedTotal}M / $${amountDue}M):`
-              : `${t.game.selectCardsToPayWith} ($${selectedTotal}M / $${amountDue}M):`}
-          </p>
+          {/* Visual Payment Progress Meter + Smart Auto-Pick */}
+          <div
+            style={{
+              background: "rgba(0,0,0,0.32)",
+              border: "1px solid rgba(245,234,208,0.1)",
+              borderRadius: 12,
+              padding: "10px 12px",
+              marginBottom: 12,
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 8,
+                marginBottom: 6,
+                flexWrap: "wrap",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
+                <span
+                  style={{
+                    fontFamily: "var(--font-display)",
+                    fontWeight: 800,
+                    fontSize: 16,
+                    color: canSubmitPayment ? "#7adb88" : "#f5d883",
+                    fontVariantNumeric: "tabular-nums",
+                  }}
+                >
+                  ${selectedTotal}M
+                </span>
+                <span
+                  style={{
+                    fontFamily: "var(--font-mono)",
+                    fontSize: 11,
+                    color: "rgba(245,234,208,0.55)",
+                  }}
+                >
+                  / ${amountDue}M
+                  {selectedTotal > amountDue && !mustPayAll && (
+                    <span style={{ color: "#fbbf24", marginLeft: 6 }}>
+                      (+${selectedTotal - amountDue}M)
+                    </span>
+                  )}
+                </span>
+              </div>
+
+              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                {totalTableValue > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedCardIds(
+                        mustPayAll
+                          ? allPayableCardIds
+                          : pickOptimalPayment(me, amountDue),
+                      )
+                    }
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 5,
+                      padding: "4px 10px",
+                      borderRadius: 8,
+                      background:
+                        "color-mix(in oklab, var(--accent, #f0c14a) 18%, transparent)",
+                      border:
+                        "1px solid color-mix(in oklab, var(--accent, #f0c14a) 40%, transparent)",
+                      color: "var(--accent, #f0c14a)",
+                      fontFamily: "var(--font-display)",
+                      fontSize: 11,
+                      fontWeight: 700,
+                      cursor: "pointer",
+                    }}
+                  >
+                    <Wand2 className="w-3.5 h-3.5" />
+                    {mustPayAll ? "Auto (All)" : "Auto-Pick"}
+                  </button>
+                )}
+                {selectedCardIds.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCardIds([])}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 4,
+                      padding: "4px 8px",
+                      borderRadius: 8,
+                      background: "rgba(255,255,255,0.06)",
+                      border: "1px solid rgba(255,255,255,0.1)",
+                      color: "rgba(245,234,208,0.7)",
+                      fontSize: 11,
+                      fontWeight: 600,
+                      cursor: "pointer",
+                    }}
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div
+              style={{
+                height: 6,
+                borderRadius: 99,
+                background: "rgba(255,255,255,0.08)",
+                overflow: "hidden",
+              }}
+            >
+              <div
+                style={{
+                  height: "100%",
+                  width: `${amountDue > 0 ? Math.min(100, (selectedTotal / amountDue) * 100) : 100}%`,
+                  borderRadius: 99,
+                  background: canSubmitPayment
+                    ? "linear-gradient(90deg, #22c55e, #7adb88)"
+                    : "linear-gradient(90deg, #d97706, #f0c14a)",
+                  transition: "width 180ms ease, background 180ms ease",
+                }}
+              />
+            </div>
+          </div>
 
           {me.bank.filter((c) => c.value > 0).length > 0 && (
             <div className="mb-2">

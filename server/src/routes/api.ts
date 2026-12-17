@@ -1,6 +1,9 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { timingSafeEqual } from "node:crypto";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { RoomManager } from "../rooms/room-manager.ts";
 import { sanitizeSettings, toClientState, type ServerNotice } from "../models/types.ts";
 import { MAX_MESSAGE_LENGTH, NoticeService } from "../notice.ts";
@@ -133,17 +136,17 @@ export function createApiRoutes(roomManager: RoomManager, notices: NoticeService
   });
 
   // Serve mp3 files (with Range-request support for HTMLAudioElement)
+  const routesDir = dirname(fileURLToPath(import.meta.url));
   api.get("/assets/mp3/soundtracks/:filename", async (c) => {
     const filename = c.req.param("filename");
     try {
-      const filepath = `${import.meta.dir}/../assets/mp3/soundtracks/${filename}`;
-      const file = Bun.file(filepath);
-      const exists = await file.exists();
-      if (!exists) {
+      const filepath = join(routesDir, "../assets/mp3/soundtracks", filename);
+      if (!existsSync(filepath)) {
         return c.json({ error: "File not found" }, 404);
       }
 
-      const fileSize = file.size;
+      const fileSize = statSync(filepath).size;
+      const data = readFileSync(filepath);
       const rangeHeader = c.req.header("range");
 
       if (rangeHeader) {
@@ -152,13 +155,13 @@ export function createApiRoutes(roomManager: RoomManager, notices: NoticeService
         if (match) {
           const start = parseInt(match[1]!, 10);
           const end = match[2] ? parseInt(match[2], 10) : fileSize - 1;
-          const chunkSize = end - start + 1;
+          const chunk = data.subarray(start, end + 1);
 
-          return new Response(file.slice(start, end + 1), {
+          return new Response(chunk, {
             status: 206,
             headers: {
               "Content-Type": "audio/mpeg",
-              "Content-Length": String(chunkSize),
+              "Content-Length": String(chunk.byteLength),
               "Content-Range": `bytes ${start}-${end}/${fileSize}`,
               "Accept-Ranges": "bytes",
             },
@@ -166,7 +169,7 @@ export function createApiRoutes(roomManager: RoomManager, notices: NoticeService
         }
       }
 
-      return new Response(file, {
+      return new Response(data, {
         headers: {
           "Content-Type": "audio/mpeg",
           "Content-Length": String(fileSize),

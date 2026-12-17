@@ -3,7 +3,8 @@
 // of boards center-left, deck+discard live center-right, and "you"
 // pin to the bottom in a gold platter.
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
+import { Eye } from "lucide-react";
 import type {
   ClientGameState,
   Card,
@@ -19,6 +20,7 @@ import { fmt } from "../../../i18n/format";
 import { CardStack } from "./TableObjects";
 import { PlayerBoard, completeSetsCount } from "./PlayerBoard";
 import { GameCard } from "../../cards/GameCard";
+import { BottomSheet } from "../../common/BottomSheet";
 import { OpponentCarousel } from "./OpponentCarousel";
 import {
   useGameTableState,
@@ -57,7 +59,9 @@ export function GameTableDesktop({
   setDraggingCard,
   bottomBar,
 }: GameTableDesktopProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const isEs = locale === "es";
+  const [showDiscardModal, setShowDiscardModal] = useState(false);
   const {
     me,
     opponents,
@@ -71,6 +75,7 @@ export function GameTableDesktop({
     discardCount,
     topDiscard,
     isMyTurn,
+    useSocialistTheme,
     setToast,
   } = useGameTableState(gameState, playerId);
 
@@ -173,11 +178,11 @@ export function GameTableDesktop({
               }}
             >
               {activeOpp ? fmt(t.ui.playersTable, { name: activeOpp.name, table: t.game.table.toLowerCase() }) : t.ui.noOpponent}
-              {turnOwnerId === activeOppId && " · in play"}
+              {turnOwnerId === activeOppId && (isEs ? " · jugando" : " · in play")}
               {activeOppStats &&
                 activeOppStats.setsToWin > 0 &&
                 activeOppStats.setsToWin <= 1 &&
-                " · 1 set from win"}
+                (isEs ? " · ¡a 1 set de ganar!" : " · 1 set from win")}
             </div>
             <div
               style={{
@@ -191,12 +196,12 @@ export function GameTableDesktop({
                   style={{
                     fontFamily: "var(--font-mono)",
                     fontSize: 10,
-                    color: "rgba(245,234,208,0.4)",
+                    color: "rgba(245,234,208,0.45)",
                   }}
                 >
-                  {activeOppStats.complete} complete ·{" "}
-                  {activeOppStats.partial} partial ·{" "}
-                  {activeOppStats.handCount} cards in hand
+                  {isEs
+                    ? `${activeOppStats.complete} completos · ${activeOppStats.partial} parciales · ${activeOppStats.handCount} en mano`
+                    : `${activeOppStats.complete} complete · ${activeOppStats.partial} partial · ${activeOppStats.handCount} cards in hand`}
                 </div>
               )}
               {opponents.length > 1 && (
@@ -275,7 +280,7 @@ export function GameTableDesktop({
               <CardStack
                 depth={Math.min(5, Math.max(2, Math.round(deckCount / 18)))}
                 width={72}
-                height={98}
+                height={101}
                 faceDown
               />
               <div
@@ -295,7 +300,17 @@ export function GameTableDesktop({
                 </span>
               </div>
             </div>
-            <div
+            <button
+              type="button"
+              onClick={() => discardCount > 0 && setShowDiscardModal(true)}
+              disabled={discardCount === 0}
+              title={
+                discardCount > 0
+                  ? isEs
+                    ? "Ver pila de descarte"
+                    : "Inspect discard pile"
+                  : undefined
+              }
               style={{
                 display: "flex",
                 flexDirection: "column",
@@ -303,34 +318,47 @@ export function GameTableDesktop({
                 gap: 4,
                 flexShrink: 1,
                 minHeight: 0,
+                background: "none",
+                border: "none",
+                padding: 0,
+                cursor: discardCount > 0 ? "pointer" : "default",
               }}
             >
               <CardStack
                 depth={Math.min(3, Math.max(1, Math.round(discardCount / 2)))}
                 width={72}
-                height={98}
+                height={101}
               >
                 {topDiscard ? (
-                  <GameCard card={topDiscard} width={72} disableHover />
+                  <GameCard
+                    card={topDiscard}
+                    width={72}
+                    useSocialistTheme={useSocialistTheme}
+                    disableHover
+                  />
                 ) : null}
               </CardStack>
               <div
                 style={{
                   fontFamily: "var(--font-mono)",
                   fontSize: 10,
-                  color: "rgba(245,234,208,0.7)",
-                  letterSpacing: "0.1em",
+                  color: "rgba(245,234,208,0.75)",
+                  letterSpacing: "0.08em",
                   flexShrink: 0,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 4,
                 }}
               >
-                <span style={{ opacity: 0.65 }}>{t.game.discardPile}</span>{" "}
+                <span style={{ opacity: 0.65 }}>{t.game.discardPile}</span>
                 <span
                   style={{ fontWeight: 700, color: "var(--accent, #f0c14a)" }}
                 >
                   {discardCount}
                 </span>
+                {discardCount > 0 && <Eye className="w-3 h-3 opacity-60" />}
               </div>
-            </div>
+            </button>
           </div>
         </div>
       </div>
@@ -411,6 +439,48 @@ export function GameTableDesktop({
           />
         </div>
       )}
+
+      {/* Discard Pile Inspector Modal */}
+      <BottomSheet
+        isOpen={showDiscardModal}
+        onClose={() => setShowDiscardModal(false)}
+        title={`${t.game.discardPile} (${discardCount})`}
+        height="h-[70vh]"
+        maxWidth="max-w-xl"
+      >
+        <p
+          style={{
+            fontFamily: "var(--font-mono)",
+            fontSize: 10,
+            color: "rgba(245,234,208,0.55)",
+            letterSpacing: "0.06em",
+            textTransform: "uppercase",
+            marginBottom: 12,
+          }}
+        >
+          {isEs
+            ? "Más recientes primero"
+            : "Most recently played first"}
+        </p>
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 10,
+            justifyContent: "center",
+          }}
+        >
+          {[...gameState.discardPile].reverse().map((card) => (
+            <GameCard
+              key={card.id}
+              card={card}
+              width={96}
+              useSocialistTheme={useSocialistTheme}
+              disableHover
+            />
+          ))}
+        </div>
+      </BottomSheet>
     </>
   );
 }

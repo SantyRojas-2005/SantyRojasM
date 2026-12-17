@@ -3,7 +3,6 @@
 // Contents are split into named sections with a small accent rule.
 
 import { motion, AnimatePresence } from "framer-motion";
-import { Github } from "lucide-react";
 import { useI18n } from "../../i18n";
 import { ModalCloseButton } from "./ModalCloseButton";
 
@@ -243,15 +242,11 @@ export function CreditsModal({ isOpen, onClose }: CreditsModalProps) {
                     TypeScript
                   </ExternalLink>
                 </li>
-                <li>
-                  <ExternalLink href="https://umami.is">Umami</ExternalLink>{" "}
-                  ({t.credits.analytics})
-                </li>
               </SubGroup>
 
               <SubGroup label={t.credits.backend}>
                 <li>
-                  <ExternalLink href="https://bun.sh">Bun</ExternalLink>
+                  <ExternalLink href="https://nodejs.org">Node.js</ExternalLink>
                 </li>
                 <li>
                   <ExternalLink href="https://hono.dev">Hono</ExternalLink>
@@ -264,37 +259,17 @@ export function CreditsModal({ isOpen, onClose }: CreditsModalProps) {
               </SubGroup>
             </Section>
 
-            <Section caption={t.credits.madeBy}>
+            <Section caption="Base">
               <p
                 style={{
                   margin: 0,
-                  display: "flex",
-                  flexWrap: "wrap",
-                  alignItems: "center",
-                  gap: "4px 10px",
+                  color: "rgba(245,234,208,0.72)",
+                  fontSize: 12.5,
+                  lineHeight: 1.5,
                 }}
               >
-                <ExternalLink href="https://alex.wohlbruck.com">
-                  Alex Wohlbruck
-                </ExternalLink>
-                <span style={{ color: "rgba(245,234,208,0.35)" }}>·</span>
-                <a
-                  href="https://github.com/alexwohlbruck/coopoly-deal"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 5,
-                    color: "var(--accent, #f0c14a)",
-                    textDecoration: "none",
-                    borderBottom: "1px dotted rgba(240,193,74,0.4)",
-                  }}
-                  aria-label={t.common.sourceCode}
-                >
-                  <Github size={13} />
-                  <span>{t.common.sourceCode}</span>
-                </a>
+                Edición personalizada (diseño Cuarzo &amp; Oro, cartas SVG editoriales y chat en tiempo real) basada en el motor open-source{" "}
+                <strong style={{ color: "#f5ead0" }}>coopoly-deal</strong>.
               </p>
             </Section>
           </div>

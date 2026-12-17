@@ -1,30 +1,26 @@
-FROM oven/bun:1 AS base
-
-# -- Build frontend --
-FROM base AS frontend-build
+FROM node:24-slim AS frontend-build
 WORKDIR /app/client
-COPY client/package.json client/bun.lock* ./
-RUN bun install --frozen-lockfile
-COPY client/ ./
 COPY package.json /app/package.json
-RUN bun run build
+COPY client/package.json client/package-lock.json* ./
+RUN npm ci || npm install
+COPY client/ ./
+RUN npm run build
 
-# -- Build server --
-FROM base AS server-build
+FROM node:24-slim AS server-build
 WORKDIR /app/server
-COPY server/package.json server/bun.lock* ./
-RUN bun install --frozen-lockfile --production
+COPY server/package.json server/package-lock.json* ./
+RUN npm ci --omit=dev || npm install --omit=dev
 COPY server/ ./
 
-# -- Final image --
-FROM base
+FROM node:24-slim
 WORKDIR /app
 
-COPY --from=server-build /app/server ./
-COPY --from=frontend-build /app/client/dist ./public
+COPY --from=server-build /app/server ./server
+COPY --from=frontend-build /app/client/dist ./client/dist
+COPY package.json ./package.json
 
 ENV NODE_ENV=production
 ENV PORT=3000
 EXPOSE 3000
 
-CMD ["bun", "src/index.ts"]
+CMD ["node", "--experimental-transform-types", "server/src/node-server.ts"]

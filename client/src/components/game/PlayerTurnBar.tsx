@@ -1,11 +1,41 @@
+import { useMemo, useState } from "react";
 import type { ClientGameState, Card, PropertyColor } from "../../types/game";
-import { TurnPhase, isPlayerWaitingForAction } from "../../types/game";
+import { CardType, PropertyColor as PC, TurnPhase, isPlayerWaitingForAction } from "../../types/game";
 import { CardBack } from "../cards/GameCard";
 import { CardHand } from "./CardHand";
 import { useI18n } from "../../i18n";
 import { useGameStore } from "../../hooks/useGameStore";
-import { Clock } from "lucide-react";
+import { Clock, ArrowDownWideNarrow } from "lucide-react";
 import { motion } from "framer-motion";
+
+const COLOR_SORT_ORDER: Record<string, number> = {
+  [PC.DarkBlue]: 1,
+  [PC.Green]: 2,
+  [PC.Yellow]: 3,
+  [PC.Red]: 4,
+  [PC.Orange]: 5,
+  [PC.Pink]: 6,
+  [PC.LightBlue]: 7,
+  [PC.Brown]: 8,
+  [PC.Railroad]: 9,
+  [PC.Utility]: 10,
+  [PC.Unassigned]: 11,
+};
+
+function cardSortWeight(c: Card): number {
+  if (c.type === CardType.Property) {
+    return 100 + (COLOR_SORT_ORDER[c.colors?.[0] ?? ""] ?? 20) * 10 - c.value;
+  }
+  if (c.type === CardType.PropertyWildcard) {
+    const isRainbow = (c.colors?.length ?? 0) > 2;
+    return 250 + (isRainbow ? 0 : (COLOR_SORT_ORDER[c.colors?.[0] ?? ""] ?? 15));
+  }
+  if (c.type === CardType.RentWild) return 300;
+  if (c.type === CardType.RentDual) return 310 + (COLOR_SORT_ORDER[c.colors?.[0] ?? ""] ?? 15);
+  if (c.type === CardType.Money) return 500 - c.value;
+  // Action cards sorted by cash value descending
+  return 400 - c.value;
+}
 
 interface PlayerTurnBarProps {
   gameState: ClientGameState;
@@ -50,18 +80,26 @@ export function PlayerTurnBar({
   hideRedundantChrome = false,
   peekResetSignal = null,
 }: PlayerTurnBarProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const useSocialistTheme = useGameStore((s) => s.useSocialistTheme);
+  const [sortHand, setSortHand] = useState(true);
 
   const me = gameState.players.find((p) => p.id === playerId);
   const allPlayers = gameState.players;
   const isMyTurn = gameState.turn?.playerId === playerId;
   const turnPhase = gameState.turn?.phase;
   const cardsPlayed = gameState.turn?.cardsPlayed ?? 0;
+  const movesPerTurn = gameState.settings.movesPerTurn;
   const totalTime = gameState.settings.turnTimer;
   const currentTurnPlayer = gameState.players.find(
     (p) => p.id === gameState.turn?.playerId,
   );
+
+  const displayedHand = useMemo(() => {
+    const hand = me?.hand ?? [];
+    if (!sortHand) return hand;
+    return [...hand].sort((a, b) => cardSortWeight(a) - cardSortWeight(b));
+  }, [me?.hand, sortHand]);
 
   if (!me) return null;
 
@@ -122,9 +160,38 @@ export function PlayerTurnBar({
 
       {/* Combined turn info bar with deck/discard */}
       <div className="flex items-center justify-between px-3 py-1.5 shrink-0 mt-1">
-        {/* Deck/Discard - left side */}
+        {/* Deck/Discard OR Sort Hand toggle - left side */}
         {hideRedundantChrome ? (
-          <div className="shrink-0" style={{ width: 90 }} />
+          <div className="shrink-0 flex items-center" style={{ minWidth: 90 }}>
+            <button
+              type="button"
+              onClick={() => setSortHand((v) => !v)}
+              title={locale === "es" ? "Ordenar mano por tipo y color" : "Sort hand by type & color"}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 5,
+                padding: "5px 9px",
+                borderRadius: 8,
+                background: sortHand
+                  ? "color-mix(in oklab, var(--accent, #f0c14a) 16%, transparent)"
+                  : "rgba(255,255,255,0.05)",
+                border: sortHand
+                  ? "1px solid color-mix(in oklab, var(--accent, #f0c14a) 35%, transparent)"
+                  : "1px solid rgba(255,255,255,0.08)",
+                color: sortHand ? "var(--accent, #f0c14a)" : "rgba(245,234,208,0.65)",
+                fontFamily: "var(--font-mono)",
+                fontSize: 10,
+                fontWeight: 700,
+                letterSpacing: "0.04em",
+                cursor: "pointer",
+                transition: "all 140ms ease",
+              }}
+            >
+              <ArrowDownWideNarrow className="w-3.5 h-3.5" />
+              <span>{locale === "es" ? "Orden" : "Sort"}</span>
+            </button>
+          </div>
         ) : (
         <div className="flex items-center gap-1.5 scale-75 origin-left">
           <div className="relative">
@@ -158,32 +225,54 @@ export function PlayerTurnBar({
         {/* Turn info - center */}
         <div className="text-center flex-1">
           {needsDiscard && gameState.settings.maxHandSize !== 999 ? (
-            <div className="inline-flex bg-red-500/20 border border-red-500/50 rounded px-2 py-1 shadow-lg backdrop-blur-sm animate-pulse">
-              <p className="text-red-200 text-xs font-semibold text-center flex items-center gap-1">
+            <div className="inline-flex bg-red-500/20 border border-red-500/50 rounded-full px-3 py-1 shadow-lg backdrop-blur-sm animate-pulse">
+              <p className="text-red-200 text-xs font-semibold text-center flex items-center gap-1.5">
                 <span className="text-sm">⚠️</span>
-                Must discard{" "}
-                {(me?.hand?.length ?? 0) - gameState.settings.maxHandSize} card
-                {(me?.hand?.length ?? 0) - gameState.settings.maxHandSize > 1
-                  ? "s"
-                  : ""}{" "}
-                to end turn
+                {t.game.discardPrompt} (
+                {(me?.hand?.length ?? 0) - gameState.settings.maxHandSize})
               </p>
             </div>
           ) : isMyTurn ? (
-            <div>
+            <div className="flex flex-col items-center gap-1">
               <div className="flex items-center justify-center gap-1.5">
                 <p className="text-yellow-400 font-bold text-xs">{t.game.yourTurn}</p>
                 {timeLeft !== null && (
                   <span
-                    className={`text-[10px] font-mono px-1 py-0.5 rounded ${timeLeft <= 10 ? "bg-red-500/20 text-red-400" : "bg-white/10 text-gray-300"}`}
+                    className={`text-[10px] font-mono px-1.5 py-0.5 rounded font-bold ${timeLeft <= 10 ? "bg-red-500/25 text-red-300 animate-pulse" : "bg-white/10 text-gray-200"}`}
                   >
                     {timeLeft}s
                   </span>
                 )}
               </div>
-              <p className="text-gray-400 text-[10px]">
-                {cardsPlayed}/{gameState.settings.movesPerTurn} {t.game.cardsPlayed}
-              </p>
+              <div className="flex items-center justify-center gap-1.5">
+                {movesPerTurn <= 6 && (
+                  <div className="flex items-center gap-1" aria-hidden="true">
+                    {Array.from({ length: movesPerTurn }, (_, idx) => {
+                      const remaining = idx < Math.max(0, movesPerTurn - cardsPlayed);
+                      return (
+                        <span
+                          key={idx}
+                          style={{
+                            width: 7,
+                            height: 7,
+                            borderRadius: 99,
+                            background: remaining
+                              ? "var(--accent, #f0c14a)"
+                              : "rgba(255,255,255,0.16)",
+                            boxShadow: remaining
+                              ? "0 0 6px var(--accent, #f0c14a)"
+                              : "none",
+                            transition: "all 200ms ease",
+                          }}
+                        />
+                      );
+                    })}
+                  </div>
+                )}
+                <p className="text-gray-300 text-[10px] font-mono">
+                  {cardsPlayed}/{movesPerTurn} {t.game.cardsPlayed}
+                </p>
+              </div>
             </div>
           ) : (
             <div>
@@ -272,7 +361,7 @@ export function PlayerTurnBar({
       >
         <div className={hideRedundantChrome ? "px-3 pt-2 pb-1" : "px-3 py-4"}>
           <CardHand
-            cards={me.hand ?? []}
+            cards={displayedHand}
             onCardClick={onCardClick}
             selectedCardId={selectedCard?.id ?? null}
             shakingCardId={shakingCardId}

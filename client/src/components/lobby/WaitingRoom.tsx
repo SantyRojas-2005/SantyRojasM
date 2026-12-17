@@ -20,6 +20,7 @@ import { useGameStore } from "../../hooks/useGameStore";
 import { getTheme } from "../../theme/colors";
 import { useLayout } from "../../hooks/useLayout";
 import { PrimaryButton, SecondaryButton } from "../ui/Button";
+import { GameChat } from "../game/GameChat";
 
 interface WaitingRoomProps {
   gameState: ClientGameState;
@@ -30,6 +31,7 @@ interface WaitingRoomProps {
   onRemovePlayer?: (playerIdToRemove: string) => void;
   onUpdateName?: (name: string) => void;
   onSetPublic?: (isPublic: boolean) => void;
+  onSendChat?: (text: string) => void;
   onLeave: () => void;
   musicControls?: {
     isPlaying: boolean;
@@ -50,8 +52,8 @@ const AVATAR_PALETTE = [
 ];
 
 const PANEL_BG =
-  "linear-gradient(180deg, rgba(28,22,20,0.85) 0%, rgba(16,10,8,0.92) 100%)";
-const PANEL_BORDER = "1px solid rgba(245,234,208,0.08)";
+  "linear-gradient(165deg, rgba(34,27,22,0.86) 0%, rgba(16,12,10,0.94) 100%)";
+const PANEL_BORDER = "1px solid rgba(232,196,106,0.22)";
 
 export function WaitingRoom({
   gameState,
@@ -62,6 +64,7 @@ export function WaitingRoom({
   onRemovePlayer,
   onUpdateName,
   onSetPublic,
+  onSendChat,
   onLeave,
   musicControls,
 }: WaitingRoomProps) {
@@ -109,6 +112,13 @@ export function WaitingRoom({
         maxHandSize={gameState.settings.maxHandSize}
         allowDuplicateSets={gameState.settings.allowDuplicateSets}
         onClose={close}
+      />
+
+      <GameChat
+        playerId={playerId}
+        onSendMessage={onSendChat}
+        compact={isCompact}
+        topOffset={60}
       />
 
       <motion.div

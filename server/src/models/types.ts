@@ -368,6 +368,7 @@ export type ClientMessage =
   | { type: "RESIGN" }
   | { type: "LEAVE_ROOM" }
   | { type: "UPDATE_PLAYER_NAME"; payload: { playerName: string } }
+  | { type: "SEND_CHAT"; payload: { text: string } }
   | {
       type: "DEV_INJECT_CARD";
       payload: {
@@ -440,12 +441,22 @@ export interface ServerNotice {
   showCountdown?: boolean;
 }
 
+export interface ChatMessage {
+  id: string;
+  playerId: string;
+  playerName: string;
+  text: string;
+  timestamp: number;
+}
+
 export type ServerMessage =
   | {
       type: "ROOM_JOINED";
       payload: { playerId: string; roomCode: string; state: ClientGameState };
     }
   | { type: "GAME_STATE_UPDATE"; payload: { state: ClientGameState } }
+  | { type: "CHAT_MESSAGE"; payload: { message: ChatMessage } }
+  | { type: "CHAT_HISTORY"; payload: { messages: ChatMessage[] } }
   | { type: "ERROR"; payload: { message: string } }
   | { type: "PLAYER_JOINED"; payload: { playerName: string; playerId: string } }
   | { type: "PLAYER_LEFT"; payload: { playerId: string } }

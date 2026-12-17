@@ -30,6 +30,8 @@ import { useModalParam } from "../../hooks/useModalParam";
 import { TopBar } from "./layout/Chrome";
 import { GameTableDesktop } from "./layout/GameTableDesktop";
 import { GameTableCompact } from "./layout/GameTableCompact";
+import { ActivityFeed } from "./ActivityFeed";
+import { GameChat } from "./GameChat";
 import { useLayout } from "../../hooks/useLayout";
 
 interface GameTableProps {
@@ -66,6 +68,7 @@ interface GameTableProps {
   onReturnToLobby?: () => void;
   onGoHome?: () => void;
   onResign?: () => void;
+  onSendChat?: (text: string) => void;
   musicControls?: {
     isPlaying: boolean;
     onToggle: () => void;
@@ -99,6 +102,7 @@ export function GameTable({
   onReturnToLobby,
   onGoHome,
   onResign,
+  onSendChat,
   musicControls,
   onDevInjectCard,
   onDevGiveCompleteSet,
@@ -106,6 +110,7 @@ export function GameTable({
 }: GameTableProps) {
   const { t } = useI18n();
   const [selectedCard, setSelectedCard] = useState<Card | null>(null);
+  const [selectedValidationReason, setSelectedValidationReason] = useState<string | null>(null);
   // With tap-to-confirm on: the hand card tapped once, waiting for the
   // second tap that plays it.
   const [armedCardId, setArmedCardId] = useState<string | null>(null);
@@ -273,11 +278,10 @@ export function GameTable({
       return;
     }
 
-    // Just Say No cannot be played as an action on your turn, only banked
-    // We don't want to show the action dialog for it, just shake it to indicate
-    // it should be dragged to the bank if they want to bank it.
+    // Just Say No cannot be played as an action on your turn, only banked.
+    // Open the CardActionDialog so the player can bank it with 1 click!
     if (card.type === CardType.JustSayNo) {
-      setToast(
+      setSelectedValidationReason(
         fmt(t.cardActions.justSayNoOnlyInResponse, {
           card: useSocialistTheme
             ? t.socialist.counterIntelligence.replace("!", "")
@@ -287,13 +291,12 @@ export function GameTable({
             : t.cardFaces.action.toLowerCase(),
         }),
       );
-      setShakingCardId(card.id);
-      play("error");
-      setTimeout(() => setShakingCardId(null), 300);
+      setSelectedCard(card);
       return;
     }
 
-    // Validate action cards before opening dialog
+    // Validate action cards — if the action cannot be executed right now,
+    // still open the dialog with the reason so the player can easily bank it!
     const validatableCardTypes = [
       CardType.DealBreaker,
       CardType.SlyDeal,
@@ -308,6 +311,7 @@ export function GameTable({
       (type) => type === card.type,
     );
 
+    let reason: string | null = null;
     if (isActionCard) {
       const validation = validateActionCard(
         card,
@@ -316,17 +320,20 @@ export function GameTable({
         useSocialistTheme,
       );
       if (!validation.valid) {
-        // Show error feedback
-        setToast(validation.reason || t.game.cannotPlay);
-        setShakingCardId(card.id);
-        play("error");
-        setTimeout(() => setShakingCardId(null), 300);
-        return;
+        reason = validation.reason || t.game.cannotPlay;
+        // If card has no bank value (rare), shake and toast instead
+        if (!card.value || card.value <= 0) {
+          setToast(reason);
+          setShakingCardId(card.id);
+          play("error");
+          setTimeout(() => setShakingCardId(null), 300);
+          return;
+        }
       }
     }
 
-    // For all other cards (action cards, wildcards), show dialog for selection
-    console.log("[GameTable] Opening dialog for card", card.id);
+    // Open dialog for selection (Use Action OR Put in Bank)
+    setSelectedValidationReason(reason);
     setSelectedCard(card);
   };
 
@@ -462,6 +469,37 @@ export function GameTable({
     [me, onPlayToProperty, setToast, useSocialistTheme],
   );
 
+  // Keyboard shortcut: press "E" to end turn on desktop when no dialog/input is open.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (
+        (e.key === "e" || e.key === "E") &&
+        isMyTurn &&
+        turnPhase !== TurnPhase.ActionPending &&
+        !needsDiscard &&
+        !selectedCard &&
+        !pendingAction &&
+        !showSettings
+      ) {
+        e.preventDefault();
+        handleEndTurn();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    isMyTurn,
+    turnPhase,
+    needsDiscard,
+    selectedCard,
+    pendingAction,
+    showSettings,
+    handleEndTurn,
+  ]);
+
   if (gameState.phase === GamePhase.Finished) {
     return (
       <>
@@ -594,31 +632,52 @@ export function GameTable({
             onCreateNewSet={handleCreateNewSet}
             peekResetSignal={peekResetSignal}
           />
-          {gameState.turn && gameState.turn.rentMultiplier > 1 && (
-            <div className="absolute top-32 left-1/2 transform -translate-x-1/2 z-10">
-              <div
-                style={{
-                  background: "linear-gradient(180deg, rgba(28,22,20,0.92) 0%, rgba(16,10,8,0.96) 100%)",
-                  border: "1px solid color-mix(in oklab, var(--accent, #f0c14a) 30%, transparent)",
-                  boxShadow: "0 0 24px -4px color-mix(in oklab, var(--accent, #f0c14a) 35%, transparent), 0 8px 16px -4px rgba(0,0,0,0.5)",
-                  borderRadius: 10,
-                  padding: "8px 16px",
-                  fontFamily: "var(--font-display)",
-                  fontSize: 13,
-                  fontWeight: 700,
-                  letterSpacing: "0.04em",
-                  color: "var(--accent, #f0c14a)",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {useSocialistTheme ? t.socialist.rent : t.actions.rent}{" "}
-                {gameState.turn.rentMultiplier}×
-              </div>
-            </div>
-          )}
         </>
       )}
 
+
+      {/* Active Rent Multiplier pill (visible on BOTH desktop and mobile!) */}
+      {gameState.turn && gameState.turn.rentMultiplier > 1 && (
+        <div
+          className="fixed left-1/2 -translate-x-1/2 z-40 pointer-events-none"
+          style={{ top: layoutMode === "table" ? 104 : 112 }}
+        >
+          <div
+            style={{
+              background:
+                "linear-gradient(180deg, rgba(180,83,9,0.94) 0%, rgba(120,53,15,0.96) 100%)",
+              border: "1px solid rgba(252,211,77,0.6)",
+              boxShadow:
+                "0 0 24px -2px rgba(245,158,11,0.5), 0 8px 16px -4px rgba(0,0,0,0.55)",
+              borderRadius: 999,
+              padding: "6px 16px",
+              fontFamily: "var(--font-display)",
+              fontSize: 13,
+              fontWeight: 800,
+              letterSpacing: "0.05em",
+              color: "#fef3c7",
+              whiteSpace: "nowrap",
+            }}
+          >
+            ⚡ {useSocialistTheme ? t.socialist.rent : t.actions.rent}{" "}
+            {gameState.turn.rentMultiplier}×
+          </div>
+        </div>
+      )}
+
+      {/* Live activity feed & play history drawer */}
+      <ActivityFeed
+        gameState={gameState}
+        compact={layoutMode === "compact"}
+      />
+
+      {/* Real-time in-game frosted-glass Chat */}
+      <GameChat
+        playerId={playerId}
+        onSendMessage={onSendChat}
+        compact={layoutMode === "compact"}
+        readOnly={isSpectating}
+      />
 
       {/* Card action dialog - only show if card is still in hand */}
       {selectedCard && me && isCardStillInHand && (
@@ -629,10 +688,12 @@ export function GameTable({
           settings={gameState.settings}
           rentMultiplier={gameState.turn?.rentMultiplier ?? 1}
           cardsPlayed={gameState.turn?.cardsPlayed ?? 0}
+          validationReason={selectedValidationReason}
           onClose={() => {
-            console.log("[GameTable] Dialog onClose called (user canceled)");
             setSelectedCard(null);
+            setSelectedValidationReason(null);
           }}
+          onPlayToBank={onPlayToBank}
           onPlayToProperty={handlePlayToProperty}
           onPlayAction={handlePlayAction}
         />

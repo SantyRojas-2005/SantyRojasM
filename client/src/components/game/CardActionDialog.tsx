@@ -14,7 +14,8 @@ import { type GameSettings } from "../../types/game";
 import { GameCard } from "../cards/GameCard";
 import { calculateRent } from "../../utils/rent-calculator";
 import { BottomSheet } from "../common/BottomSheet";
-import { PrimaryButton } from "../ui/Button";
+import { PrimaryButton, SecondaryButton } from "../ui/Button";
+import { Banknote, Sparkles, AlertCircle } from "lucide-react";
 import { RENT_VALUES } from "../../types/game";
 import {
   WildcardColorOption,
@@ -140,7 +141,9 @@ interface CardActionDialogProps {
   settings: GameSettings;
   rentMultiplier?: number;
   cardsPlayed: number;
+  validationReason?: string | null;
   onClose: () => void;
+  onPlayToBank?: (cardId: string) => void;
   onPlayToProperty: (
     cardId: string,
     color: PropertyColor,
@@ -157,7 +160,9 @@ export function CardActionDialog({
   settings,
   rentMultiplier = 1,
   cardsPlayed,
+  validationReason = null,
   onClose,
+  onPlayToBank,
   onPlayToProperty,
   onPlayAction,
 }: CardActionDialogProps) {
@@ -698,44 +703,35 @@ export function CardActionDialog({
                 })()
               : (activeCard.colors ?? []).filter((c) => c !== PC.Unassigned);
 
+  const canBankCard =
+    !!onPlayToBank &&
+    activeCard.value > 0 &&
+    activeCard.type !== CardType.Property &&
+    activeCard.type !== CardType.PropertyWildcard;
+
+  const isJustSayNoCard = activeCard.type === CardType.JustSayNo;
+
   useEffect(() => {
-    console.log("[CardActionDialog] useEffect triggered", {
-      autoTriggered,
-      step,
-      cardType: activeCard.type,
-      canPlayToProperty,
-      isActionCard,
-      actionDispatched,
-    });
+    if (autoTriggered) return;
+    if (step !== "choose") return;
 
-    if (autoTriggered) {
-      console.log("[CardActionDialog] Already auto-triggered, skipping");
-      return;
-    }
-    if (step !== "choose") {
-      console.log("[CardActionDialog] Not in choose step, skipping");
-      return;
-    }
-
-    const actionCount = [
-      canPlayToProperty,
-      isActionCard && !canPlayToProperty,
-    ].filter(Boolean).length;
-
-    console.log("[CardActionDialog] Action count:", actionCount);
-
-    if (actionCount === 1) {
+    // Only auto-advance when there is strictly ONE possible action (e.g. a
+    // Property Wildcard going straight to color selection). Action & Rent cards
+    // always offer both "Use Action" and "Put in Bank (+$XM)" so the player can
+    // bank any action/rent/Just Say No card with a single click!
+    if (canPlayToProperty && !isActionCard && !canBankCard) {
       setAutoTriggered(true);
-      if (canPlayToProperty && !isActionCard) {
-        console.log("[CardActionDialog] Auto-triggering property play");
-        handlePlayToProperty();
-      } else if (isActionCard && !canPlayToProperty) {
-        console.log("[CardActionDialog] Auto-triggering action play");
-        handlePlayAction();
-      }
+      handlePlayToProperty();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const handleBankCard = () => {
+    if (!onPlayToBank || closedRef.current) return;
+    markDispatchedAndClose();
+    onPlayToBank(activeCard.id);
+    onClose();
+  };
 
   const footerButtons =
     step === "choose" ? (
@@ -752,12 +748,39 @@ export function CardActionDialog({
         {isActionCard && !canPlayToProperty && (
           <PrimaryButton
             onClick={handlePlayAction}
-            disabled={!canUseAction}
+            disabled={!canUseAction || !!validationReason}
             fullWidth
             size="lg"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 8,
+            }}
           >
-            {useSocialistTheme ? `Use ${t.socialist.action.charAt(0).toUpperCase() + t.socialist.action.slice(1)}` : t.game.useAction}
+            <Sparkles className="w-4 h-4" />
+            {useSocialistTheme
+              ? `Use ${t.socialist.action.charAt(0).toUpperCase() + t.socialist.action.slice(1)}`
+              : t.game.useAction}
           </PrimaryButton>
+        )}
+        {canBankCard && (
+          <SecondaryButton
+            onClick={handleBankCard}
+            fullWidth
+            size="lg"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 8,
+              borderColor: "rgba(122,219,136,0.28)",
+              color: "#b8f3c2",
+            }}
+          >
+            <Banknote className="w-4 h-4" />
+            {t.game.addToBank} (+${activeCard.value}M)
+          </SecondaryButton>
         )}
       </div>
     ) : null;
@@ -771,20 +794,46 @@ export function CardActionDialog({
       footer={footerButtons}
       playSound={true}
     >
-      {/* Card preview only on the initial "choose" step. Once the
-          player has committed to playing the card and is now picking
-          a color / target / partner card, the preview is redundant and
-          eats vertical space the actual decision UI needs. */}
+      {/* Card preview only on the initial "choose" step. */}
       {step === "choose" && (
-        <div className="flex justify-center mb-3">
-          <GameCard card={activeCard} useSocialistTheme={useSocialistTheme} />
+        <div className="flex flex-col items-center gap-3 mb-2">
+          <GameCard
+            card={activeCard}
+            width={122}
+            disableHover
+            useSocialistTheme={useSocialistTheme}
+          />
+          {(validationReason || isJustSayNoCard) && (
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                padding: "8px 12px",
+                borderRadius: 10,
+                background: "rgba(240, 193, 74, 0.1)",
+                border: "1px solid rgba(240, 193, 74, 0.28)",
+                color: "#f5d883",
+                fontSize: 12,
+                lineHeight: 1.35,
+                maxWidth: 320,
+              }}
+            >
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>
+                {validationReason ||
+                  fmt(t.cardActions.justSayNoOnlyInResponse, {
+                    card: useSocialistTheme
+                      ? t.socialist.counterIntelligence.replace("!", "")
+                      : t.actions.justSayNo,
+                    action: useSocialistTheme
+                      ? t.socialist.action
+                      : t.cardFaces.action.toLowerCase(),
+                  })}
+              </span>
+            </div>
+          )}
         </div>
-      )}
-
-      {step === "choose" && (
-        <p className="text-gray-400 text-xs text-center">
-          💡 {t.game.addToBank}
-        </p>
       )}
 
       {step === "selectColor" && (

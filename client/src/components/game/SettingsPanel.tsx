@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Github } from "lucide-react";
 import { useI18n, LOCALES, type Locale } from "../../i18n";
 import { useGameStore, isMonopolyDealDomain } from "../../hooks/useGameStore";
 import { THEME_IDS, themes, type ThemeName } from "../../theme/colors";
@@ -153,7 +152,7 @@ export function SettingsPanel({
         {/* Theme Selection */}
         <div>
           <span style={SECTION_LABEL_STYLE}>{t.settings.theme}</span>
-          <div className="grid grid-cols-5 gap-2">
+          <div className="grid grid-cols-6 gap-2">
             {THEME_IDS.map((themeName: ThemeName) => {
               const t = themes[themeName];
               return (
@@ -312,60 +311,12 @@ export function SettingsPanel({
           </div>
         )}
 
-        {/* Footer action group — tip jar + Credits + Source code */}
+        {/* Footer action group — Credits */}
         <div style={{ marginTop: 4, display: "flex", flexDirection: "column", gap: 8 }}>
-          <a
-            href="https://buymeacoffee.com/alexwohlbruck"
-            target="_blank"
-            rel="noopener noreferrer"
-            style={PILL_LINK_STYLE}
-          >
-            <span aria-hidden="true">☕</span>
-            <span>{t.lobby.buyMeACoffee}</span>
-          </a>
-
           <button onClick={() => openModal("credits")} style={PILL_LINK_STYLE}>
             <span aria-hidden="true">✦</span>
             <span>{t.settings.credits}</span>
           </button>
-
-          <a
-            href="https://github.com/alexwohlbruck/coopoly-deal"
-            target="_blank"
-            rel="noopener noreferrer"
-            style={PILL_LINK_STYLE}
-          >
-            <Github className="w-3.5 h-3.5" />
-            <span>{t.common.sourceCode}</span>
-          </a>
-        </div>
-
-        {/* Author credit */}
-        <div
-          style={{
-            textAlign: "center",
-            fontFamily: "var(--font-mono)",
-            fontSize: 10,
-            letterSpacing: "0.06em",
-            color: "rgba(245,234,208,0.4)",
-            marginTop: -4,
-          }}
-        >
-          {t.lobby.madeWithLoveBy.split("♥")[0]}
-          <span aria-hidden="true" style={{ color: "#e26a6a" }}>♥</span>
-          {t.lobby.madeWithLoveBy.split("♥")[1]}{" "}
-          <a
-            href="https://alex.wohlbruck.com"
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{
-              color: "rgba(245,234,208,0.7)",
-              textDecoration: "none",
-              borderBottom: "1px dotted rgba(245,234,208,0.3)",
-            }}
-          >
-            Alex Wohlbruck
-          </a>
         </div>
       </div>
     </BottomSheet>

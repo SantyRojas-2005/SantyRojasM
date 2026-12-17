@@ -386,19 +386,17 @@ export function getPropertyName(
  * If you need to change a color, change BOTH places in the same diff.
  */
 export const PROPERTY_COLOR_HEX: Record<PropertyColor, string> = {
-  [PropertyColor.Brown]: "#6a4a31",
-  [PropertyColor.LightBlue]: "#6fb7d4",
-  [PropertyColor.Pink]: "#d96aa1",
-  [PropertyColor.Orange]: "#e08840",
-  [PropertyColor.Red]: "#c83a3a",
-  [PropertyColor.Yellow]: "#e6b73c",
-  [PropertyColor.Green]: "#2f8f5e",
-  [PropertyColor.DarkBlue]: "#1c3a6e",
-  [PropertyColor.Railroad]: "#1a1a1a",
-  // Silver. Was #4a3a78 (purple) in CSS / EndGameSummary which created
-  // a "sometimes purple, sometimes silver" mismatch on screen — silver
-  // (Tailwind gray-500) is the canonical Monopoly-Deal utility color.
-  [PropertyColor.Utility]: "#6B7280",
+  [PropertyColor.Brown]: "#7a4928",
+  [PropertyColor.LightBlue]: "#6cc2e3",
+  [PropertyColor.Pink]: "#d84d95",
+  [PropertyColor.Orange]: "#eb8126",
+  [PropertyColor.Red]: "#d42e2e",
+  [PropertyColor.Yellow]: "#ecc026",
+  [PropertyColor.Green]: "#229154",
+  [PropertyColor.DarkBlue]: "#1b4696",
+  [PropertyColor.Railroad]: "#1d1d1f",
+  // Silver-slate — canonical Monopoly Deal utility color.
+  [PropertyColor.Utility]: "#708090",
   [PropertyColor.Unassigned]: "#888",
 };
 
@@ -554,12 +552,22 @@ export interface ServerNotice {
   showCountdown?: boolean;
 }
 
+export interface ChatMessage {
+  id: string;
+  playerId: string;
+  playerName: string;
+  text: string;
+  timestamp: number;
+}
+
 export type ServerMessage =
   | {
       type: "ROOM_JOINED";
       payload: { playerId: string; roomCode: string; state: ClientGameState };
     }
   | { type: "GAME_STATE_UPDATE"; payload: { state: ClientGameState } }
+  | { type: "CHAT_MESSAGE"; payload: { message: ChatMessage } }
+  | { type: "CHAT_HISTORY"; payload: { messages: ChatMessage[] } }
   | { type: "ERROR"; payload: { message: string } }
   | { type: "PLAYER_JOINED"; payload: { playerName: string; playerId: string } }
   | { type: "PLAYER_LEFT"; payload: { playerId: string } }
